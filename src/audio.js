@@ -68,8 +68,9 @@ export function ambience(t, mode, step, paused) {
   if (t > next) {
     next = t + 6 + Math.random() * 5
     if (mode === 0) {
-      tone(659, 0.88, 0.066)
-      tone(494, 1.1, 0.056, 'sine', 0.45)
+      tone(1540, 0.32, 0.042, 'sine', 0, 2260)
+      tone(2320, 0.21, 0.03, 'sine', 0.25, 1820)
+      tone(1980, 0.34, 0.03, 'sine', 0.53, 2430)
     }
     if (mode === 2) {
       tone(1750, 0.25, 0.028, 'sine', 0, 2480)

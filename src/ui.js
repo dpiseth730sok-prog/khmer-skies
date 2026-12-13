@@ -7,7 +7,7 @@ const icons = {
   bag: 'M4 21V9a4 4 0 014-4h8a4 4 0 014 4v12H4ZM9 5V2h6v3M8 21v-7h8v7M8.5 10h7',
   help: 'M9 8.5a3.2 3.2 0 116.1 1.4c-.8 1.7-3.1 1.8-3.1 4M12 17.4v.2M22 12a10 10 0 11-20 0 10 10 0 1120 0',
   full: 'M9 4H4v5m16 0V4h-5m0 16h5v-5M4 15v5h5',
-  ticket: 'M2 6h20v4a2 2 0 000 4v4H2v-4a2 2 0 000-4zM15 6v2m0 3v2m0 3v2',
+  mountain: 'M1 20 10 4l5 9 3-5 5 12H1ZM6 11l3 1 2-2 3 2M14 11l5 9',
   plane: 'M2 14l8-5V4q2-5 4 0v5l8 5v2l-8-2v5l2 2v1l-4-1-4 1v-1l2-2v-5l-8 2z',
   pin: 'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1114 0M15 10a3 3 0 11-6 0 3 3 0 116 0',
   mouse: 'M5 9a7 7 0 1114 0v6a7 7 0 11-14 0ZM12 6v4',
@@ -29,7 +29,7 @@ export function mount() {
   ui.id = 'hud'
   document.body.append(ui)
   ui.innerHTML = `
-<header><div id="crest">${icon('temple')}</div><div><small id="region">Phnom Penh · Cambodia</small><h1 id="place">Techo International</h1></div></header>
+<header><div id="crest">${icon('mountain')}</div><div><small id="region">Khnong Phsar · Cambodia</small><h1 id="place">ខ្នងផ្សារ</h1></div></header>
 <div id="compass"><div id="ticks"></div><b></b></div>
 <nav>${[
     ['bag', 'Travel bag (B)'],

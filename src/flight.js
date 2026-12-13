@@ -58,7 +58,7 @@ export function flight() {
       }
     }
   for (let i = 0; i < 120; i++) {
-    let x = (i % 2 === 0 ? 1 : -1) * (320 + rnd() * 300)
+    let x = (i % 2 === 0 ? 1 : -1) * (365 + rnd() * 255)
     ball(
       a,
       x,
@@ -97,14 +97,26 @@ export function flight() {
         box(a, x + rnd() * 32 - 16, 0.016, z + rnd() * 18, 2 + rnd() * 8, 0.04, 1.13, flat('#9bd9da'))
     }
   }
-  box(a, 0, 0.18, -50, 41, 0.6, 241, '#495564')
-  for (let i = 0; i < 20; i++) {
-    box(a, 0, 0.51, 65 - 12 * i, 0.52, 0.03, 6, flat('#f9ffff'))
-    for (let s of [-1, 1]) box(a, 19 * s, 0.52, 65 - 12 * i, 0.4, 0.04, 3, flat('#fffce3'))
+  // Fly out between wooded foothills before the landscape opens into fields.
+  for (let side of [-1, 1]) {
+    for (let i = 0; i < 30; i++) {
+      let x = side * (265 + rnd() * 230),
+        z = 65 - i * 12
+      ball(a, x, -18, z, 86, 47 + rnd() * 43, 86, choice(['#336755', '#457853', '#4b8259']), 2)
+    }
   }
-  for (let i = 0; i < 6; i++) {
-    box(a, 71, 4, -i * 32, 37, 9, 29, '#9ea5a9')
-    box(a, 52, 5, -i * 32, 1, 5, 27, '#326382')
+  for (let i = 0; i < 60; i++) {
+    ball(
+      a,
+      rnd() * 270 - 135,
+      -12,
+      35 - rnd() * 220,
+      36,
+      18 + rnd() * 14,
+      40,
+      choice(['#488152', '#678c46', '#5f9149']),
+      1,
+    )
   }
   let destination = group(a, 0, 1, -1700)
   destination.scale.setScalar(2.86)
@@ -129,7 +141,7 @@ export function flight() {
   batch(a)
   let state = {}
   function reset() {
-    Object.assign(state, { x: 0, y: 3, d: 0, vx: 0, vy: 0, score: 0, index: 0 })
+    Object.assign(state, { x: 0, y: 55, d: 0, vx: 0, vy: 0, score: 0, index: 0 })
     rings.forEach(({ m }) => (m.visible = true))
   }
   reset()
@@ -141,19 +153,10 @@ export function flight() {
     s.vx = T.MathUtils.damp(s.vx, dx * 48, 4.3, dt)
     s.vy = T.MathUtils.damp(s.vy, dy * 34, 4.3, dt)
     s.x = clamp(s.x + s.vx * dt, -164, 164)
-    if (s.d < 200) {
-      let f = T.MathUtils.smoothstep(s.d, 42, 200)
-      s.y = 3 + 45 * f
-      s.x = clamp(s.x, -90 * f, 90 * f)
-    } else s.y = clamp(s.y + s.vy * dt, 29, 114)
+    s.y = clamp(s.y + s.vy * dt, 29, 114)
     jet.position.set(s.x, s.y, -s.d)
     jet.rotation.order = 'YXZ'
-    jet.rotation.set(
-      s.d < 200 ? 0.25 * Math.sin(pi * clamp((s.d - 42) / 158, 0, 1)) : s.vy * 0.006,
-      -s.vx * 0.006,
-      -s.vx * 0.012,
-      'YXZ',
-    )
+    jet.rotation.set(s.vy * 0.006, -s.vx * 0.006, -s.vx * 0.012, 'YXZ')
     let r = rings[s.index]
     if (r && old < r.d && s.d >= r.d) {
       let hit = Math.hypot(s.x - r.x, s.y - r.y) < 21

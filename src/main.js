@@ -1,6 +1,6 @@
 import { T, pi, V, clamp } from './kit.js'
 import { route } from './routes.js'
-import { terminal } from './terminal.js'
+import { ridge } from './ridge.js'
 const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.8))
 renderer.shadowMap.enabled = true
@@ -23,17 +23,17 @@ import { icon, mount, $ } from './ui.js'
 import { ambience, tone, toggleSound } from './audio.js'
 import { installWorldTaste } from './world-taste-hook.js'
 mount()
-const air = terminal(),
+const camp = ridge(),
   params = new URLSearchParams(location.search)
 let fly,
   wat,
-  world = air,
+  world = camp,
   mode = 0,
-  pass = false,
+  hasMap = false,
   carrying = false,
   stamped = false,
   stage = 0,
-  look = 0.077,
+  look = -0.06,
   yaw = 0,
   keys = new Set(),
   time = 0,
@@ -51,20 +51,20 @@ const player = V(0, 1.72, 12),
   ray = new T.Raycaster()
 cam.rotation.order = 'YXZ'
 const mobile = () => matchMedia('(pointer:coarse),(max-width:820px)').matches
-const region = ['Phnom Penh · Cambodia', 'KTI   →   SAI', 'Siem Reap · Cambodia']
-const place = ['Techo International', 'Khmer Skies 108', 'Angkor Wat']
+const region = ['Khnong Phsar · Cambodia', 'Khnong Phsar → Siem Reap', 'Siem Reap · Cambodia']
+const place = ['ខ្នងផ្សារ', 'Khmer Skies', 'Angkor Wat']
 const goals = [
-  'Collect your boarding pass',
-  'Board at Gate A1',
+  'Pick up the trail map',
+  'Hike to the viewpoint',
   'Fly to Siem Reap',
   'Find the Angkor stamp',
   'Explore Angkor Wat',
 ]
-const symbols = ['ticket', 'plane', 'plane', 'temple', 'check']
-const verbs = ['Pick up boarding pass', 'Board flight KS 108', 'Boost', 'Collect temple stamp', '']
-const bag = air.bag,
+const symbols = ['route', 'mountain', 'plane', 'temple', 'check']
+const verbs = ['Pick up trail map', 'Fly to Angkor Wat', 'Boost', 'Collect temple stamp', '']
+const bag = camp.bag,
   groundPos = bag.position.clone()
-let target = air.ticket.position,
+let target = camp.map.position,
   near = '',
   toastId
 $('goal').title = 'View journey'
@@ -82,8 +82,10 @@ for (let i = -9; i <= 81; i++) {
 }
 function updateUI() {
   $('hud').classList.toggle('flying', mode === 1)
-  stage = stamped ? 4 : mode === 2 ? 3 : mode === 1 ? 2 : pass ? 1 : 0
-  target = [air.ticket.position, air.gate, null, wat?.stamp.position, null][stage]
+  stage = stamped ? 4 : mode === 2 ? 3 : mode === 1 ? 2 : hasMap ? 1 : 0
+  target = [camp.map.position, camp.viewpoint, null, wat?.stamp.position, null][stage]
+  $('crest').innerHTML = icon(['mountain', 'plane', 'temple'][mode])
+  $('place').lang = mode === 0 ? 'km' : 'en'
   $('place').textContent = place[mode]
   $('region').textContent = region[mode]
   $('symbol').innerHTML = icon(symbols[stage])
@@ -101,7 +103,7 @@ function updateUI() {
         ' Drag to look</span><span><kbd>E</kbd> Interact</span>'
   $('compass').hidden = $('point').hidden = mode === 1
   $('meters').hidden = mode !== 1
-  $('bag').classList.toggle('has', pass || carrying)
+  $('bag').classList.toggle('has', hasMap || carrying)
   $('drop').hidden = !carrying || mode !== 0
   $('action').innerHTML = icon(symbols[stage])
   $('action').ariaLabel = verbs[stage] || 'View journey'
@@ -123,20 +125,21 @@ function success() {
 }
 function view() {
   cam.position.copy(player)
+  if (mode === 0) cam.position.y += camp.height(player.x, player.z)
   cam.position.y += Math.sin(step * 2) * 0.024 * clamp(vel.length() * 0.3, 0, 1)
   cam.rotation.set(look, yaw, 0, 'YXZ')
   cam.updateMatrixWorld()
 }
 function onFoot(m) {
   mode = m
-  world = m ? (wat ??= angkor()) : air
+  world = m ? (wat ??= angkor()) : camp
   walkTo = null
-  player.set(!m && innerWidth < 700 ? -0.81 : 0, 1.72, m ? 42 : innerWidth < 700 ? 14.75 : 12)
-  vel.set(0, 0)
-  yaw = 0
-  look = m ? 0.116 : 0.077
   cam.near = 0.035
   resize()
+  player.set(!m && cam.aspect < 0.7 ? 0.2 : 0, 1.72, m ? 42 : cam.aspect < 0.7 ? 16.8 : 12)
+  vel.set(0, 0)
+  yaw = 0
+  look = m ? 0.116 : -0.06
   view()
   updateUI()
 }
@@ -168,11 +171,11 @@ function arrive() {
 function reset() {
   closeDialog()
   if (fly) fly.reset()
-  pass = stamped = carrying = false
-  air.ticket.visible = true
+  hasMap = stamped = carrying = false
+  camp.map.visible = true
   bag.visible = true
   if (wat) wat.stamp.visible = true
-  air.scene.add(bag)
+  camp.scene.add(bag)
   bag.position.copy(groundPos)
   bag.scale.setScalar(1)
   bag.rotation.set(0, 0, 0)
@@ -198,20 +201,21 @@ function carry() {
       u.set(player.x - 1.22 * Math.sin(a), 0, player.z - 1.22 * Math.cos(a))
       if (valid(u.x, u.z)) break
     }
-    air.scene.add(bag)
+    camp.scene.add(bag)
+    u.y = camp.height(u.x, u.z)
     bag.position.copy(u)
     bag.scale.setScalar(1)
     bag.rotation.set(0, yaw, 0)
     carrying = false
-    toast('Suitcase dropped')
+    toast('Backpack dropped')
   } else if (distance(bag.position) < 2.42) {
-    air.scene.add(cam)
+    camp.scene.add(cam)
     cam.add(bag)
     bag.position.set(Math.min(0.5, cam.aspect * 0.49), -0.66, -0.83)
     bag.rotation.set(0.08, -0.42, -0.16)
     bag.scale.setScalar(0.36)
     carrying = true
-    toast('Suitcase picked up · Q to drop')
+    toast(mobile() ? 'Backpack picked up' : 'Backpack picked up · Q to drop')
   } else {
     approach('bag')
     return
@@ -236,9 +240,9 @@ function interact(what = near) {
   }
   walkTo = null
   if (stage === 0) {
-    pass = true
-    air.ticket.visible = false
-    toast('Boarding pass collected  ·  Gate A1')
+    hasMap = true
+    camp.map.visible = false
+    toast('Map collected · Follow the trail to the flag')
     success()
     updateUI()
   } else if (stage === 1) {
@@ -259,7 +263,16 @@ function approach(type) {
     interact(type)
     return
   }
-  walkTo = { type, pts: route(player, v, valid), wait: 0 }
+  // From camp, follow the bends in the footpath. Free walkers and backpack
+  // pickups can start anywhere and use the collision-aware route instead.
+  let pts = route(player, v, valid)
+  if (stage === 1 && type === 'goal' && player.z > 5) {
+    const entry = V(camp.trail(4), 0, 4)
+    pts = route(player, entry, valid)
+    for (let z = 2; z > v.z; z -= 2) pts.push([camp.trail(z), z])
+    pts.push([v.x, v.z])
+  }
+  walkTo = { type, pts, wait: 0 }
   vel.set(0, 0)
 }
 function typeTarget(type) {
@@ -283,7 +296,8 @@ function move(dt, dx, dz) {
       vel.set(0, 0)
       return
     }
-    let a = Math.atan2(-x, -z),
+    const aim = stage === 1 && walkTo.type === 'goal' && walkTo.pts.length > 2 ? walkTo.pts[2] : goal
+    let a = Math.atan2(player.x - aim[0], player.z - aim[1]),
       delta = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw))
     yaw += delta * (1 - Math.exp(-dt * 8))
     look = T.MathUtils.damp(look, 0.015, 4, dt)
@@ -330,25 +344,19 @@ function guide() {
   if (near !== action) {
     near = action
     $('hint').hidden = !near
-    let label = bagNear ? 'Pick up suitcase' : verbs[stage]
+    let label = bagNear ? 'Pick up backpack' : verbs[stage]
     $('hint').innerHTML = (mobile() ? '' : '<kbd>E</kbd>') + label
     $('action').innerHTML = icon(bagNear ? 'bag' : symbols[stage])
   }
   if (!target) return
   const mark = $('marker'),
     v = target.clone()
-  v.y = mode === 2 ? 3.16 : pass ? 2.36 : 2.03
+  v.y = mode === 2 ? 3.16 : target.y + (hasMap ? 1.92 : 0.86)
   let p = v.clone().project(cam),
     behind = p.z > 1
   let x = (0.5 + p.x * 0.5) * innerWidth,
     y = (0.5 - p.y * 0.5) * innerHeight
-  if (!pass) y = Math.min(y, (0.5 - target.clone().project(cam).y * 0.5) * innerHeight - 76)
-  let offset = innerWidth < 700 && !pass && d > 4 && x > 38 && x < innerWidth - 135 && !behind
-  if (offset) {
-    x += 95
-    y += 6
-  }
-  mark.classList.toggle('offset', offset)
+  if (!hasMap) y = Math.min(y, (0.5 - target.clone().project(cam).y * 0.5) * innerHeight - 76)
   if (behind) {
     x = p.x > 0 ? 0 : innerWidth
     y = innerHeight * 0.5
@@ -399,15 +407,15 @@ function showBag() {
     '<small>Khmer Skies · Travel bag</small><h2>' +
       (stamped ? 'Journey complete' : 'Your journey') +
       '</h2>' +
-      (pass
-        ? '<div class="pass"><b>KTI ' +
+      (hasMap
+        ? '<div class="pass"><b>Khnong Phsar ' +
           icon('plane') +
-          ' SAI</b>KS 108 &nbsp; / &nbsp; A1 &nbsp; / &nbsp; SEAT 08A</div>'
-        : '<p>Pick up the boarding pass on the desk to begin your trip to Siem Reap.</p>') +
+          ' Angkor Wat</b>CAMBODIA &nbsp; / &nbsp; SCENIC FLIGHT</div>'
+        : '<p>Find the map on the camp table, then hike to the Cambodian flag to start your flight.</p>') +
       [
-        ['ticket', 'Boarding pass', pass ? 'Collected' : 'At desk'],
-        ['bag', 'Cabin suitcase', carrying ? (mode === 0 ? 'Carrying' : 'On board') : 'Optional'],
-        ['ring', 'Flight rings', (fly && pass ? fly.state.score : 0) + ' / 6'],
+        ['route', 'Trail map', hasMap ? 'Collected' : 'At camp'],
+        ['bag', 'Hiking backpack', carrying ? (mode === 0 ? 'Carrying' : 'On board') : 'Optional'],
+        ['ring', 'Flight rings', (fly && hasMap ? fly.state.score : 0) + ' / 6'],
         ['temple', 'Angkor Wat stamp', stamped ? 'Collected' : 'At temple'],
       ]
         .map(([i, l, v]) => '<div class="row">' + icon(i) + l + '<b>' + v + '</b></div>')
@@ -416,24 +424,24 @@ function showBag() {
         ? button('resume', 'Continue flying') + button('arrive', 'Skip to Angkor Wat', true)
         : button(target ? 'goal' : 'resume', target ? 'Walk to waypoint' : 'Keep exploring')) +
       (mode === 2 ? button('fly', 'Fly again', true) : '') +
-      button('start', 'Restart at the airport', true),
+      button('start', 'Restart at Khnong Phsar', true),
   )
 }
 function help() {
   dialog(
-    '<small>Khmer Skies · Field guide</small><h2>How to play</h2><p>Travel from Techo International Airport to Angkor Wat on a fictional sightseeing route. Select a gold marker to walk to it automatically.</p><div class="row">' +
+    '<small>Khmer Skies · Field guide</small><h2>How to play</h2><p>Travel from Khnong Phsar to Angkor Wat on a fictional sightseeing route. Select a gold marker to walk to it automatically.</p><div class="row">' +
       icon('mouse') +
       'Walk & look</div><p>' +
       (mobile()
         ? 'Use the left stick to walk. Drag the scene to turn. Tap the yellow button to interact.'
-        : 'WASD or arrow keys to walk, Shift to run. Drag to look, or turn with J / L. Press E to interact and Q to drop the suitcase.') +
+        : 'WASD or arrow keys to walk, Shift to run. Drag to look, or turn with J / L. Press E to interact and Q to drop the backpack.') +
       '</p><div class="row">' +
       icon('plane') +
       'Flight school</div><p>' +
       (mobile()
         ? 'Move the stick left and right to steer, up and down to change altitude. Hold the plane button to boost.'
         : 'A / D steer, W climbs, S dives, Shift boosts.') +
-      ' Takeoff and arrival are automatic. Try to hit all six rings. Open the bag to skip the flight.</p>' +
+      ' Your flight starts in the air above the ridge. Try to hit all six rings. Open the bag to skip the flight.</p>' +
       button('resume', 'Got it'),
   )
 }
@@ -484,7 +492,10 @@ canvas.onpointerup = (e) => {
     cursor.set((e.clientX * 2) / innerWidth - 1, 1 - (e.clientY * 2) / innerHeight)
     ray.setFromCamera(cursor, cam)
     if (mode === 0 && !carrying && ray.intersectObject(bag, true).length) approach('bag')
-    else if (target && (ray.intersectObject(mode === 2 ? wat.stamp : air.ticket, true).length || near))
+    else if (
+      target &&
+      (ray.intersectObject(mode === 2 ? wat.stamp : hasMap ? camp.banner : camp.map, true).length || near)
+    )
       interact()
   }
   drag = null
@@ -588,8 +599,8 @@ onFoot(0)
 if (params.get('hud') === '0' || params.has('cam')) $('hud').hidden = true
 installWorldTaste({
   cameras: {
-    hero: { position: [0, 1.72, 12], target: [0, 2.5, 2] },
-    wide: { position: [2.35, 1.72, 1.2], target: [2.4, 4, -23] },
+    hero: { position: [0, 1.72, 12], target: [0, 1.12, 2] },
+    wide: { position: [1.2, 2.1, -3], target: [0, 2, -21] },
     ground: { position: [0, 1.72, 42], target: [0, 10, -26] },
     away: { position: [-12, 1.72, 13], target: [2, 9, -23] },
     motion: { position: [0, 53, -256], target: [0, 48, -280] },
@@ -598,7 +609,7 @@ installWorldTaste({
   setView: ({ position, target }, name) => {
     shot = true
     mode = ['ground', 'away'].includes(name) ? 2 : name === 'motion' ? 1 : 0
-    world = mode === 0 ? air : mode === 2 ? (wat ??= angkor()) : (fly ??= flight())
+    world = mode === 0 ? camp : mode === 2 ? (wat ??= angkor()) : (fly ??= flight())
     if (mode === 1) fly.jet.position.set(0, 48, -274)
     cam.position.set(...position)
     cam.lookAt(...target)

@@ -33,7 +33,7 @@ try {
         src +
         `
  window.runFor=(sec)=>{for(let i=0;i<Math.ceil(sec*60);i++){render(last+1000/60)}}
- window.state=()=>({stage,mode,pass,carrying,stamped,score:fly?.state.score,xy:player.toArray(),flight:fly?.state.d,near,bagPos:bag.position.toArray(),yaw})
+ window.state=()=>({stage,mode,hasMap,carrying,stamped,score:fly?.state.score,xy:player.toArray(),flight:fly?.state.d,near,bagPos:bag.position.toArray(),yaw})
  window.paintFrame=()=>{window.paint=true;render(last+1);window.paint=false}
  `,
     })
@@ -52,6 +52,7 @@ try {
     await page.screenshot({ path: '/tmp/' + name + '.jpg', quality: 90, timeout: 60000 })
   }
   await tick(0.01)
+  assert.equal(await page.locator('#place').textContent(), 'ខ្នងផ្សារ')
   if (!process.env.QUICK) await snap('depart')
   await click('help')
   assert(await page.locator('#shade').isVisible())
@@ -73,9 +74,11 @@ try {
   assert((await state()).carrying)
   await click('marker')
   await tick(4)
-  assert((await state()).pass)
+  assert((await state()).hasMap)
   await click('marker')
-  await tick(6)
+  await tick(3.8)
+  if (!process.env.QUICK) await snap('trail')
+  await tick(4.2)
   assert.equal((await state()).mode, 1)
   await tick(7)
   if (!process.env.QUICK) await snap('soar')
@@ -98,12 +101,13 @@ try {
     document.querySelector('[data-do=start]').click()
   })
   await tick(0.1)
+  assert((await state()).xy[2] > 16)
   if (!process.env.QUICK) await snap('phone')
   await click('marker')
   await tick(3)
   assert.equal((await state()).stage, 1)
   await click('marker')
-  await tick(6)
+  await tick(8)
   assert.equal((await state()).mode, 1)
   await click('bag')
   await page.locator('[data-do=arrive]').evaluate((e) => e.click())
