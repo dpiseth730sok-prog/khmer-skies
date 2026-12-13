@@ -1,0 +1,23 @@
+{
+  "name": "khmer-skies",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node -e \"require('node:fs').writeFileSync('docs/.nojekyll','')\"",
+    "capture": "node tools/capture.mjs --html docs/index.html --refs refs --out stills",
+    "test": "node tools/play.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/noto-sans-khmer": "^5.3.1",
+    "@fontsource/space-mono": "^5.3.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "playwright": "1.65.1",
+    "vite": "8.4.0",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}
